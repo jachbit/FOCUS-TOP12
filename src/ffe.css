@@ -1,0 +1,168 @@
+/* F.O.C.U.S. Futures Edge additions on top of the edge-scanner stylesheet (index.css).
+   No dim text: labels use var(--text) bold, sub-headers var(--orange), min 12px. */
+:root { --ffe-yellow: #fbbf24; --ffe-navy: rgb(0, 43, 92); }
+[data-theme="daylight"] { --ffe-yellow: #a16207; }
+
+/* ── 3-column header (FFTP standard) ─────────────────────────────────────── */
+.ffe-header {
+  flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px;
+  padding: 6px 14px; background: var(--panel); border-bottom: 2px solid var(--orange);
+}
+.ffe-h-left { min-width: 0; }
+.ffe-title { font-size: 18px; font-weight: 800; color: var(--text); letter-spacing: .04em; white-space: nowrap; }
+.ffe-title sup { font-size: 12px; }
+.ffe-subtitle { font-size: 12px; font-weight: 700; color: var(--orange); }
+.ffe-copy, .ffe-footer { font-size: 12px; color: var(--text); }
+.ffe-copy a, .ffe-footer a { color: var(--orange); font-weight: 700; text-decoration: none; }
+.ffe-h-center { text-align: center; }
+.ffe-disc-title { font-size: 13px; font-weight: 800; color: var(--ffe-yellow); }
+.ffe-disc-body { font-size: 12px; font-weight: 600; color: var(--ffe-yellow); margin-top: 2px; }
+.ffe-h-right { display: flex; justify-content: flex-end; align-items: center; gap: 14px; }
+.ffe-clockbox { text-align: right; }
+.ffe-by { font-size: 12px; font-weight: 800; color: var(--orange); letter-spacing: 1px; text-transform: uppercase; }
+.ffe-time { font-family: var(--font-mono); font-size: 20px; font-weight: 700; color: var(--text); line-height: 1.1; }
+.ffe-date { font-size: 12px; font-weight: 600; color: #93c5fd; }
+[data-theme="daylight"] .ffe-date { color: #1d4ed8; }
+.ffe-actions { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; max-width: 330px; }
+.ffe-actions .btn { color: var(--text); font-weight: 700; }
+.ffe-actions .btn.primary { color: #fff; }
+.ffe-footer { flex: none; display: flex; align-items: center; gap: 6px; padding: 3px 14px; background: var(--panel); border-top: 1px solid var(--border); }
+
+/* ── Report Builder ──────────────────────────────────────────────────────── */
+.ffe-builder { height: 100%; overflow: auto; padding: 8px 10px; display: flex; flex-direction: column; gap: 10px; }
+.ffe-step { display: flex; flex-direction: column; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--border-soft); }
+.ffe-step-title { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; color: var(--orange); text-transform: uppercase; letter-spacing: .05em; }
+.ffe-step-n { display: inline-flex; width: 18px; height: 18px; border-radius: 50%; align-items: center; justify-content: center;
+  border: 1.5px solid var(--orange); font-size: 12px; }
+.ffe-builder .btn.sm { height: 24px; font-weight: 700; color: var(--text); }
+.ffe-builder .btn.on, .ffe-tabs .btn.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent);
+  background: color-mix(in oklab, var(--accent) 30%, var(--panel)); }
+.ffe-builder .field > label, .ffe-builder label { color: var(--text); font-weight: 700; }
+.ffe-builder .col { display: flex; flex-direction: column; gap: 4px; }
+.ffe-note { font-size: 12px; color: var(--text); line-height: 1.45; }
+.ffe-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.ffe-status { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--text); }
+
+/* ── Summary tiles ───────────────────────────────────────────────────────── */
+.ffe-summary { height: 100%; overflow: auto; padding: 8px; }
+.ffe-stale { opacity: .6; }
+.ffe-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.ffe-tile { border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; background: var(--panel-2); }
+.ffe-tile-label { font-size: 12px; font-weight: 700; color: var(--text); }
+.ffe-tile-value { font-family: var(--font-mono); font-size: 20px; font-weight: 700; color: var(--accent); margin-top: 2px; }
+.ffe-meter { height: 5px; border-radius: 3px; background: var(--border); margin-top: 4px; overflow: hidden; }
+.ffe-meter > span { display: block; height: 100%; background: var(--accent); }
+
+/* ── Breakdown / tables ──────────────────────────────────────────────────── */
+.ffe-col { height: 100%; display: flex; flex-direction: column; }
+.ffe-tabs { flex: none; padding: 5px 6px; border-bottom: 1px solid var(--border-soft); }
+.ffe-tabs .btn.sm { font-weight: 700; color: var(--text); }
+.ffe-fill { flex: 1; min-height: 0; }
+/* ── Chart ───────────────────────────────────────────────────────────────── */
+.ffe-charthead { flex: none; display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-bottom: 1px solid var(--border-soft); min-width: 0; }
+.ffe-charthead .btn.sm { font-weight: 700; color: var(--text); }
+.ffe-charthead .btn.on { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 30%, var(--panel)); }
+.ffe-chartdate { font-family: var(--font-mono); font-size: 13px; color: var(--text); }
+.ffe-chartcap { font-size: 12px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ffe-ohlc { flex: none; padding: 2px 8px; font-size: 12px; color: var(--text); }
+.ffe-cellbar { position: relative; display: block; width: 100%; }
+.ffe-cellbar > i { position: absolute; left: 0; top: 3px; bottom: 3px; background: color-mix(in oklab, var(--accent) 45%, transparent); border-radius: 2px; }
+.ffe-cellbar > b { position: relative; color: var(--text); }
+/* ── Edge decay ──────────────────────────────────────────────────────────── */
+.ffe-decayhead { flex: none; padding: 4px 8px; font-size: 12px; color: var(--text); display: flex; gap: 6px; flex-wrap: wrap; }
+.ffe-decaynote { flex: none; padding: 0 8px 4px; border-bottom: 1px solid var(--border-soft); }
+.ffe-sig { font-weight: 700; font-size: 12px; color: var(--text); }
+.ffe-sig-high, .ffe-sig-low { color: var(--ffe-yellow); }
+.ffe-sig-low_n, .ffe-sig-no_history { color: var(--text); font-style: italic; }
+.tbl-row.ffe-row-flag { box-shadow: inset 3px 0 0 var(--ffe-yellow); background: color-mix(in oklab, var(--ffe-yellow) 10%, transparent); }
+/* ── Game plan ───────────────────────────────────────────────────────────── */
+.ffe-plan { flex: 1; min-height: 0; overflow: auto; padding: 8px; display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 8px; align-content: start; }
+.ffe-panel { border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; background: var(--panel-2); }
+.ffe-panel h4 { margin: 0 0 4px; font-size: 13px; font-weight: 800; color: var(--orange); text-transform: uppercase; letter-spacing: .05em; }
+.ffe-panel-actual { border-color: var(--ffe-yellow); }
+.ffe-panel-actual h4 { color: var(--ffe-yellow); }
+.ffe-kv { width: 100%; border-collapse: collapse; font-size: 12px; }
+.ffe-kv th { text-align: left; font-weight: 700; color: var(--text); padding: 2px 8px 2px 0; white-space: nowrap; vertical-align: top; width: 1%; }
+.ffe-kv td { color: var(--text); padding: 2px 0; font-family: var(--font-mono); }
+.ffe-plannote { grid-column: 1 / -1; }
+/* ── Risk panel ──────────────────────────────────────────────────────────── */
+.ffe-wrap { flex-wrap: wrap; }
+.ffe-pv { font-size: 12px; font-weight: 700; color: var(--text); }
+.ffe-num { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--text); }
+.ffe-num input { width: 84px; }
+.ffe-numrow { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 4px 0; }
+.ffe-check { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--text); }
+.ffe-acctname { width: 100%; background: transparent; border: 0; border-bottom: 1px solid var(--border); color: var(--orange);
+  font-size: 14px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; padding: 2px 0; }
+.ffe-big { display: flex; align-items: baseline; gap: 8px; margin: 6px 0; }
+.ffe-big b { font-family: var(--font-mono); font-size: 30px; color: var(--accent); }
+.ffe-big span { font-size: 14px; font-weight: 700; color: var(--text); }
+.ffe-big em { font-style: normal; font-size: 12px; font-weight: 700; color: var(--orange); }
+.ffe-warn { margin: 6px 0 0; padding-left: 18px; font-size: 12px; font-weight: 700; color: var(--ffe-yellow); }
+.ffe-rules { margin-top: 6px; font-size: 12px; color: var(--text); }
+.ffe-rules summary { cursor: pointer; font-weight: 700; color: var(--text); }
+.btn.ffe-pdfbtn { color: #fff; border-color: var(--orange); font-weight: 700; }
+[data-theme="daylight"] .btn.ffe-pdfbtn { color: var(--text); }
+/* ── Gap-fill bar chart (tokens validated with the dataviz palette script, 2026-10-15) ── */
+:root, [data-theme="navy"] { --ffe-bar-yes: #3b82f6; --ffe-bar-no: #6b7a90; }
+[data-theme="daylight"] { --ffe-bar-yes: #2f6fb5; --ffe-bar-no: #848f9e; }
+.ffe-barstitle { font-size: 14px; color: var(--text); }
+.ffe-barstitle span { color: var(--text); font-weight: 400; margin: 0 4px; }
+.ffe-barslegend { flex: none; display: flex; justify-content: center; gap: 18px; padding: 6px 0 0; font-size: 12px; font-weight: 700; color: var(--text); }
+.ffe-barslegend span { display: inline-flex; align-items: center; gap: 6px; }
+.ffe-sw { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.ffe-sw-yes { background: var(--ffe-bar-yes); }
+.ffe-sw-no { background: var(--ffe-bar-no); }
+.ffe-bars { flex: 1; min-height: 0; position: relative; display: flex; justify-content: center; align-items: stretch; gap: clamp(6px, 3%, 48px); padding: 10px 12px 8px; }
+.ffe-barcol { flex: 1 1 0; max-width: 190px; display: flex; flex-direction: column; min-width: 44px; }   /* up to 6 bars shrink to fit */
+.ffe-bar { flex: 1; min-height: 120px; display: flex; flex-direction: column; gap: 2px; }
+.ffe-seg { position: relative; display: flex; align-items: center; justify-content: center; min-height: 0; cursor: default; }
+.ffe-seg span { color: #fff; font-size: 18px; font-weight: 700; text-align: center; padding: 0 6px; white-space: nowrap; }
+.ffe-seg-no { background: var(--ffe-bar-no); border-radius: 4px 4px 0 0; }
+.ffe-seg-yes { background: var(--ffe-bar-yes); border-radius: 0 0 4px 4px; }
+.ffe-seg-no:hover, .ffe-seg-yes:hover { filter: brightness(1.12); }
+/* Bar Chart categorical slots (dataviz validate_palette.js 2026-10-27, adjacent order grey|blue|orange|aqua:
+   navy surface #1b2433 and daylight #ffffff both PASS CVD + normal-vision + contrast; grey reads gray on purpose) */
+:root, [data-theme="navy"] { --ffe-c-blue: var(--ffe-bar-yes); --ffe-c-orange: #d95926; --ffe-c-aqua: #199e70; --ffe-c-grey: var(--ffe-bar-no); }
+[data-theme="daylight"] { --ffe-c-blue: #2f6fb5; --ffe-c-orange: #d95926; --ffe-c-aqua: #199e70; --ffe-c-grey: #848f9e; }
+.ffe-c-blue { background: var(--ffe-c-blue); }
+.ffe-c-orange { background: var(--ffe-c-orange); }
+.ffe-c-aqua { background: var(--ffe-c-aqua); }
+.ffe-c-grey { background: var(--ffe-c-grey); }
+.ffe-bar > .ffe-seg:first-child { border-top-left-radius: 4px; border-top-right-radius: 4px; }
+.ffe-bar > .ffe-seg:last-child { border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; }
+.ffe-seg:hover { filter: brightness(1.12); }
+.ffe-barlabel { flex: none; text-align: center; padding-top: 8px; font-size: 14px; font-weight: 700; color: var(--text); }
+.ffe-barlabel em { display: block; overflow-wrap: anywhere; font-style: normal; font-size: 12px; font-weight: 600; color: var(--text); }
+.ffe-tip { position: absolute; z-index: 5; pointer-events: none; display: flex; flex-direction: column; gap: 2px; padding: 6px 8px;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 4px; font-size: 12px; color: var(--text); white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .35); }
+/* ── Discovery ───────────────────────────────────────────────────────────── */
+.ffe-dsetup { display: flex; flex-direction: column; line-height: 1.25; white-space: normal; }
+.ffe-dsetup b { font-size: 12px; color: var(--orange); }
+.ffe-dsetup span { font-size: 12px; color: var(--text); }
+.ffe-dscore { font-size: 15px; color: var(--up-text); }
+.ffe-held { font-weight: 700; color: var(--text); }
+.ffe-faded { font-weight: 700; color: var(--ffe-yellow); }
+.wf-empty, .wf-empty b { color: var(--text); font-size: 13px; }
+
+/* ── Import Data (same window as FOCUS-SMC) ────────────────────────────────── */
+.ffe-drop { display: flex; align-items: center; justify-content: center; min-height: 64px; padding: 10px; text-align: center; cursor: pointer;
+  border: 2px dashed var(--border); border-radius: 8px; color: var(--text); font-size: 12px; }
+.ffe-drop.on, .ffe-drop:hover { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 12%, transparent); }
+.ffe-imp { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--text); line-height: 1.45; }
+.ffe-imp-t { padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel-2); }
+.ffe-btrun-prog { display: flex; flex-direction: column; gap: 3px; }
+
+/* ── Pop-out page ──────────────────────────────────────────────────────────── */
+.ffe-popbar { flex: none; font-size: 12px; font-weight: 800; color: var(--orange); padding: 0 4px; }
+.ffe-popbar sup { font-size: 9px; }
+.ffe-popbar span { color: var(--text); font-weight: 700; }
+/* ── ? help tips (2026-10-27): plain-English note per window, 13px full-contrast text ── */
+.btn.wf-help-btn, .wf-ctl.wf-help-btn { font-weight: 800; color: #fff; }
+[data-theme="daylight"] .wf-ctl.wf-help-btn { color: var(--text); }
+.wf-help { position: absolute; z-index: 30; top: 30px; left: 6px; right: 6px; max-width: 520px; margin-left: auto;
+  padding: 8px 10px 10px; background: var(--panel); border: 1px solid var(--accent); border-radius: 6px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .45); color: var(--text); }
+.wf-help-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--orange); font-size: 13px; }
+.wf-help p { margin: 6px 0 0; font-size: 13px; font-weight: 600; line-height: 1.45; color: var(--text); }

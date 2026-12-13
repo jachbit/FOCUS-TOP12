@@ -1,0 +1,22 @@
+/* F.O.C.U.S. Top 12: tile colours per theme. No dim text: everything readable, min 12px. */
+[data-theme="navy"] {
+  --t12-tile: #05080f; --t12-in: #0b1220; --t12-head: #ffffff; --t12-text: #e8e8e8;
+  --t12-cyan: #22d3ee; --t12-yel: #fbbf24; --t12-green: #22c55e; --t12-red: #f43f5e; --t12-orange: #f97316;
+  --t12-edge: #1e3a5f; --t12-overlay: rgba(2, 6, 23, 0.97); --t12-volday: #b45309; --t12-volavg: #0e7490;
+}
+[data-theme="daylight"] {
+  --t12-tile: #ffffff; --t12-in: #f1f5f9; --t12-head: #0f172a; --t12-text: #1e293b;
+  --t12-cyan: #0e7490; --t12-yel: #a16207; --t12-green: #15803d; --t12-red: #be123c; --t12-orange: #c2410c;
+  --t12-edge: #94a3b8; --t12-overlay: rgba(248, 250, 252, 0.98); --t12-volday: #d97706; --t12-volavg: #0891b2;
+}
+.t12-btn { color: var(--t12-head) !important; font-weight: 800 !important; }
+.t12-seg-on { color: #0b1220 !important; background: #fbbf24 !important; border-color: #fbbf24 !important; font-weight: 800 !important; }
+.t12-input { color: var(--t12-head); background: var(--t12-in); border: 1px solid var(--accent); border-radius: 4px; padding: 3px 6px; font-size: 13px; font-weight: 700; }
+.t12-tile { background: var(--t12-tile); border: 1px solid var(--t12-edge); border-radius: 6px; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; min-width: 0; overflow: hidden; }
+.t12-tile > * { flex-shrink: 0; }   /* rows keep their height: the grid sizes each tile to its content */
+.t12-tile.over { border-color: var(--t12-yel); }
+.t12-card { background: var(--t12-tile); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.t12-math { font-size: 12px; font-weight: 600; color: var(--t12-text); line-height: 1.4; overflow-wrap: anywhere; }
+.t12-math b { color: var(--t12-orange); }
+.t12-chart-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 6px; border-bottom: 1px solid var(--border); }
+.t12-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; font-weight: 800; padding: 3px 8px; }

@@ -1,0 +1,22 @@
+# F.O.C.U.S. Top 12 - no credentials in this project; docs\ (the built page) IS committed for GitHub Pages
+node_modules/
+backups/
+*.bak
+*_backup_*
+.env
+*.token
+__pycache__/
+.DS_Store
+Thumbs.db
+.claude/
+
+# PDFs: the study PDFs hold frames from the video (not ours to publish); cheat sheets are generated
+*.pdf
+superceded PDF/
+*.csv
+
+# local notes for the Edge Scanner window + the cheat sheet generator for it (local tools, not part of the web app)
+notes/
+NEW_THREAD_BRIEF_*.md
+generate_cheatsheet.py
+pdf_superseded.py

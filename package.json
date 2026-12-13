@@ -1,0 +1,29 @@
+{
+  "name": "focus-top12",
+  "private": true,
+  "version": "1.0.0",
+  "description": "F.O.C.U.S. Top 12 - weekly top-12 stock trade plan board (support / resistance / buy-the-dip with the math, chart, group board). Window shell adapted from edge-scanner dashboard-v2 (MIT, see LICENSE-edge-scanner.txt) via FOCUS-FUTURES-EDGE.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "test": "node --experimental-strip-types scripts/verify_top12.ts"
+  },
+  "dependencies": {
+    "jspdf": "^2.5.2",
+    "jspdf-autotable": "^3.8.4",
+    "react": "^19.2.6",
+    "react-dom": "^19.2.6",
+    "zustand": "^5.0.8",
+    "lightweight-charts": "4.2.3"
+  },
+  "devDependencies": {
+    "@types/node": "^24.12.0",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.1",
+    "typescript": "~6.0.2",
+    "vite": "^8.0.12"
+  }
+}

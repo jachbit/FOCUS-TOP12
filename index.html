@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en" data-theme="navy">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>F.O.C.U.S.© Top 12</title>
+    <script>
+      try {
+        var t = localStorage.getItem('ft12-theme');
+        if (t === 'daylight' || t === 'navy') document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
