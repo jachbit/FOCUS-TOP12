@@ -1,7 +1,10 @@
 // F.O.C.U.S. Top 12 chart (Jachbit 2026): daily candles + volume, SMA 20 / 50 / 200, EMA 8 / 21 (Lightweight Charts, like the
 // Edge Scanner chart), plus the plan lines: BUY (close above resistance), SELL (close below support), BUY THE DIP.
 // The tile's Chart button sets the ticker (top12Store.chartSym); you can also type one here.
+// v1.0.3: Plan lines = master switch; the window's gear has BUY / SELL / DIP on/off and "Fit plan lines in view"
+// (the price scale stretches so every plan line shows; before, a dip far under the candles sat off-screen).
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { create } from 'zustand'
 import { createChart, LineStyle, type IChartApi, type ISeriesApi, type UTCTimestamp } from 'lightweight-charts'
 import type { WindowConfig } from '../../types'
 import { emaSeries, smaSeries } from '../../lib/engine'
@@ -18,8 +21,9 @@ const LINES = [
   { key: 'ema8', label: 'EMA 8', color: '#4caf50', calc: (c: number[]) => emaSeries(c, 8) },
   { key: 'ema21', label: 'EMA 21', color: '#ef5350', calc: (c: number[]) => emaSeries(c, 21) },
 ] as const
-type LineKey = (typeof LINES)[number]['key'] | 'plan' | 'volume'
-const DEFAULT_ON: Record<LineKey, boolean> = { sma20: true, sma50: true, sma200: true, ema8: false, ema21: false, plan: true, volume: true }
+type LineKey = (typeof LINES)[number]['key'] | 'plan' | 'volume' | 'planBuy' | 'planSell' | 'planDip' | 'planFit'
+const DEFAULT_ON: Record<LineKey, boolean> = { sma20: true, sma50: true, sma200: true, ema8: false, ema21: false, plan: true, volume: true,
+  planBuy: true, planSell: true, planDip: true, planFit: true }
 const KEY = 'ft12-chart-v1'
 
 /** A theme colour as rgb(): the Daylight theme uses oklch(), which Lightweight Charts cannot read, so a 1-pixel canvas converts it. */
@@ -38,6 +42,32 @@ const ts = (d: string) => (Date.parse(`${d}T00:00:00Z`) / 1000) as UTCTimestamp
 function readOn(): Record<LineKey, boolean> {
   try { return { ...DEFAULT_ON, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Record<LineKey, boolean>>) } } catch { return DEFAULT_ON }
 }
+/** The chart's on/off switches, shared by the chart and its gear panel, saved in this browser (ft12-chart-v1). */
+const usePrefs = create<{ on: Record<LineKey, boolean>; toggle(k: LineKey): void }>()(set => ({
+  on: readOn(),
+  toggle: k => set(s => {
+    const on = { ...s.on, [k]: !s.on[k] }
+    try { localStorage.setItem(KEY, JSON.stringify(on)) } catch { /* ignore */ }
+    return { on }
+  }),
+}))
+
+/** Gear panel: the plan lines one by one, and whether the scale stretches to show them. */
+export function ChartSettings() {
+  const on = usePrefs(s => s.on), toggle = usePrefs(s => s.toggle)
+  const row = (k: LineKey, label: string, color: string) => (
+    <label key={k} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 800, color, cursor: 'pointer' }}>
+      <input type="checkbox" checked={on[k]} onChange={() => toggle(k)} />{label}
+    </label>)
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <b style={{ fontSize: 13, color: 'var(--t12-orange, #f97316)' }}>Plan lines (the Plan lines button = all on / off)</b>
+      {row('planBuy', 'BUY above (green): close above resistance', 'var(--t12-green)')}
+      {row('planSell', 'SELL below (red): close below support', 'var(--t12-red)')}
+      {row('planDip', 'BUY THE DIP (yellow dashed)', 'var(--t12-yel)')}
+      {row('planFit', 'Fit plan lines in view (the price scale stretches so every line shows)', 'var(--t12-head)')}
+    </div>)
+}
 
 export function ChartWindow(_: { win: WindowConfig }) {
   const sym = useTop12(s => s.chartSym)
@@ -46,7 +76,7 @@ export function ChartWindow(_: { win: WindowConfig }) {
   const source = useTop12(s => s.source)
   const board = useTop12(s => s.board)
   const [row, setRow] = useState<ViewRow | null>(null)
-  const [on, setOn] = useState(readOn)
+  const on = usePrefs(s => s.on), toggle = usePrefs(s => s.toggle)
   const [range, setRange] = useState<number>(252)
   const [txt, setTxt] = useState(sym)
   const [theme, setTheme] = useState(0)
@@ -54,7 +84,6 @@ export function ChartWindow(_: { win: WindowConfig }) {
   const chart = useRef<IChartApi | null>(null)
 
   useEffect(() => { setTxt(sym) }, [sym])   // eslint-disable-line react-hooks/set-state-in-effect -- the box follows the tile's Chart button
-  useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(on)) } catch { /* ignore */ } }, [on])
   useEffect(() => { const f = () => setTheme(t => t + 1); window.addEventListener(THEME_EVENT, f); return () => window.removeEventListener(THEME_EVENT, f) }, [])
 
   // data: same loader as the tiles (shared cache), refreshed like them
@@ -92,7 +121,15 @@ export function ChartWindow(_: { win: WindowConfig }) {
     chart.current = c
     const bars = ok.bars.filter(b => b.d <= ok.date)                                  // Friday mode: stop at the week's close like the tile
     const closes = bars.map(b => b.c)
-    const candles = c.addCandlestickSeries({ upColor: '#22c55e', downColor: '#f43f5e', borderUpColor: '#22c55e', borderDownColor: '#f43f5e',
+    // Fit plan lines in view: the switched-on plan prices join the scale's range (the chart is rebuilt on every switch)
+    const fit = on.plan && on.planFit
+      ? [on.planBuy && ok.resistance?.v, on.planSell && ok.support?.v, on.planDip && ok.dip?.v].filter((x): x is number => typeof x === 'number' && isFinite(x)) : []
+    const candles = c.addCandlestickSeries({
+      autoscaleInfoProvider: (orig: () => { priceRange: { minValue: number; maxValue: number } } | null) => {
+        const res = orig()
+        if (!res || !fit.length) return res
+        return { ...res, priceRange: { minValue: Math.min(res.priceRange.minValue, ...fit), maxValue: Math.max(res.priceRange.maxValue, ...fit) } }
+      }, upColor: '#22c55e', downColor: '#f43f5e', borderUpColor: '#22c55e', borderDownColor: '#f43f5e',
       wickUpColor: '#22c55e', wickDownColor: '#f43f5e', priceFormat: { type: 'price', precision: 2, minMove: 0.01 } })
     candles.setData(bars.map(b => ({ time: ts(b.d), open: b.o, high: b.h, low: b.l, close: b.c })))
     if (on.volume) {
@@ -110,9 +147,9 @@ export function ChartWindow(_: { win: WindowConfig }) {
     }
     if (on.plan) {
       const plan = [
-        [ok.resistance, 'BUY above', css('--t12-green') || '#22c55e', LineStyle.Solid],
-        [ok.support, 'SELL below', css('--t12-red') || '#f43f5e', LineStyle.Solid],
-        [ok.dip, 'BUY THE DIP', css('--t12-yel') || '#fbbf24', LineStyle.Dashed],
+        [on.planBuy ? ok.resistance : null, 'BUY above', css('--t12-green') || '#22c55e', LineStyle.Solid],
+        [on.planSell ? ok.support : null, 'SELL below', css('--t12-red') || '#f43f5e', LineStyle.Solid],
+        [on.planDip ? ok.dip : null, 'BUY THE DIP', css('--t12-yel') || '#fbbf24', LineStyle.Dashed],
       ] as const
       for (const [lv, title, color, style] of plan)
         if (lv) candles.createPriceLine({ price: lv.v, color, lineWidth: 2, lineStyle: style, axisLabelVisible: true, title })
@@ -123,7 +160,6 @@ export function ChartWindow(_: { win: WindowConfig }) {
   }, [ok, on, range, theme])   // eslint-disable-line react-hooks/exhaustive-deps
 
   const commit = () => { const v = txt.trim().toUpperCase(); if (/^[A-Z0-9.\-^=]{1,12}$/.test(v)) useTop12.getState().patch({ chartSym: v }); else setTxt(sym) }
-  const toggle = (k: LineKey) => setOn(o => ({ ...o, [k]: !o[k] }))
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       <div className="t12-chart-bar wf-nodrag">
@@ -137,7 +173,7 @@ export function ChartWindow(_: { win: WindowConfig }) {
         <span style={{ width: 6 }} />
         {LINES.map(L => <button key={L.key} className="btn sm t12-btn" style={{ borderColor: on[L.key] ? L.color : undefined, color: on[L.key] ? L.color : undefined }}
           title={`Show / hide the ${L.label}`} onClick={() => toggle(L.key)}>{L.label}</button>)}
-        <button className={`btn sm t12-btn${on.plan ? ' t12-seg-on' : ''}`} title="BUY / SELL / BUY THE DIP lines from the tile" onClick={() => toggle('plan')}>Plan lines</button>
+        <button className={`btn sm t12-btn${on.plan ? ' t12-seg-on' : ''}`} title="BUY / SELL / BUY THE DIP lines from the tile: all on / off (the gear in the title bar switches each one and Fit plan lines in view)" onClick={() => toggle('plan')}>Plan lines</button>
         <button className={`btn sm t12-btn${on.volume ? ' t12-seg-on' : ''}`} onClick={() => toggle('volume')}>Volume</button>
       </div>
       {row?.status === 'error' && <b style={{ color: 'var(--t12-red)', padding: 10, fontSize: 13 }}>{row.error}</b>}
