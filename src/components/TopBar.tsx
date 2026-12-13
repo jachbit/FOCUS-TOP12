@@ -107,6 +107,7 @@ export function TopBar() {
           </div>
           <PopoutsButton />
           <button className={`btn sm${locked ? ' on' : ''}`} title={locked ? 'Unlock layout' : 'Lock layout'} onClick={() => setLocked(!locked)}>{locked ? '🔒' : '🔓'}</button>
+          <a className="btn sm" style={{ textDecoration: 'none', color: '#fff', fontWeight: 700 }} href="./FOCUS_Top12_CheatSheet.pdf" target="_blank" rel="noopener" title="Open the 1-page cheat sheet (PDF): how to read the tiles, the chart and the levels">Cheat Sheet</a>
           <button className="btn sm" title="Put the default windows back" onClick={() => { if (confirm('Reset to the default window layout?')) reset() }}>Reset layout</button>
           {THEMES.map(t => (
             <button key={t.key} className={`btn sm${theme === t.key ? ' on' : ''}`} style={{ width: 26, padding: 0, justifyContent: 'center' }} title={t.label}

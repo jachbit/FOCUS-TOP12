@@ -16,6 +16,7 @@ echo.
 
 REM Top 12 cheat sheet (2026-12-13): generator + its superseded-PDF helper
 copy "generate_cheatsheet.py"                 "backups\generate_cheatsheet_%TS%.py"     >nul && echo   [OK] generate_cheatsheet.py
+copy "generate_web_cheatsheet.py"             "backups\generate_web_cheatsheet_%TS%.py" >nul && echo   [OK] generate_web_cheatsheet.py
 copy "pdf_superseded.py"                      "backups\pdf_superseded_%TS%.py"          >nul && echo   [OK] pdf_superseded.py
 REM Plan / as-built notes for the Edge Scanner Top 12 window
 copy "notes\FOCUS_PLAN_Top12_20261213.md"      "backups\FOCUS_PLAN_Top12_%TS%.md"        >nul && echo   [OK] notes\FOCUS_PLAN_Top12_20261213.md

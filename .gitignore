@@ -19,4 +19,9 @@ superceded PDF/
 notes/
 NEW_THREAD_BRIEF_*.md
 generate_cheatsheet.py
+generate_web_cheatsheet.py
 pdf_superseded.py
+
+# the fixed-name web cheat sheet IS published (Cheat Sheet button on the page)
+!public/FOCUS_Top12_CheatSheet.pdf
+!docs/FOCUS_Top12_CheatSheet.pdf
