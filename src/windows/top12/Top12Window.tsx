@@ -281,7 +281,7 @@ export function Top12Window(_: { win: WindowConfig }) {
         <b style={{ fontSize: 13, color: msg || st.boardError ? C.yellow : C.head }}>{status}</b>
       </div>
       {st.source === 'group' && st.board?.note && <div style={{ padding: '3px 10px', fontSize: 13, fontWeight: 700, color: C.yellow }}>{st.board.note}</div>}
-      <div style={{ flex: 1, overflow: 'auto', padding: 6, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(330px, 1fr))', gridAutoRows: 'auto', gap: 6, alignContent: 'start' }}>
+      <div style={{ flex: 1, overflow: 'auto', padding: 6, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(330px, 1fr))', gridAutoRows: 'max-content', gap: 6, alignContent: 'start' }}>
         {tickers.map((s, i) => (
           <Tile key={i} rank={i + 1} sym={s} row={rows[i]} onTicker={v => st.setTicker(i, v)} onDetails={() => setDetail(i)} onSwap={from => st.swap(from, i)} />
         ))}
