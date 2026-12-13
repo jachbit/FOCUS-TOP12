@@ -26,6 +26,9 @@ function read(): Saved {
     const j = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Saved> | null
     if (j) s = { ...d, ...j, mine: clean(j.mine) }
   } catch { /* defaults */ }
+  // v1.0.4: the page always opens on the Group board (the week's shared 12); My list stays saved, one click away.
+  // A pop-out keeps the main page's choice (it follows the main page's saved state); a Share link below still opens My list.
+  if (!POPOUT) s = { ...s, source: 'group' }
   // Share link: ?t=NVDA,MU,...&m=live opens that list as My list
   try {
     const u = new URL(window.location.href)
