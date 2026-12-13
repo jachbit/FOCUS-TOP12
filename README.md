@@ -61,7 +61,7 @@ Run `start.bat`, or `npm install` then `npm run dev`. The page opens at http://l
 
 ## Credits
 
-The idea comes from a weekly "top 12" review video (https://youtu.be/qWld43uUpeo). The levels here come from fixed rules, not from the video. The window shell is adapted from Edge Scanner dashboard-v2 (MIT; see `LICENSE-edge-scanner.txt` and `NOTICE-edge-scanner.txt`). Charts use TradingView Lightweight Charts (Apache-2.0).
+The idea comes from the weekly "top 12" review by The Hostile Takeover on YouTube (https://www.youtube.com/@TheHostileTakeoverTV; the 2026-12-12 video: https://youtu.be/qWld43uUpeo). The levels here come from fixed rules, not from the video. The window shell is adapted from Edge Scanner dashboard-v2 (MIT; see `LICENSE-edge-scanner.txt` and `NOTICE-edge-scanner.txt`). Charts use TradingView Lightweight Charts (Apache-2.0).
 
 Trading is risky. This is for personal research, not financial advice.
 

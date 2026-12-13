@@ -85,6 +85,13 @@ export function TopBar() {
       <div className="ffe-h-center">
         <div className="ffe-disc-title">&#9888;&nbsp; Disclaimer: TRADING IS RISKY!</div>
         <div className="ffe-disc-body">This is for personal research only and not financial advice.</div>
+        {/* v1.0.5: credit for the idea (the weekly top-12 review); the levels here come from fixed rules */}
+        <div className="ffe-disc-body" style={{ color: '#fff', marginTop: 2 }}>
+          Idea credit: the weekly top-12 review by{' '}
+          <a href="https://www.youtube.com/@TheHostileTakeoverTV" target="_blank" rel="noopener noreferrer"
+            style={{ color: '#22d3ee', fontWeight: 800, textDecoration: 'underline' }}
+            title="The Hostile Takeover on YouTube (opens in a new tab). The levels on this page come from fixed rules, not from the video.">The Hostile Takeover on YouTube</a>
+        </div>
       </div>
       <div className="ffe-h-right">
         <div className="ffe-clockbox">
