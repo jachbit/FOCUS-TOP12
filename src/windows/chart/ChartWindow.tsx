@@ -8,7 +8,8 @@ import { create } from 'zustand'
 import { createChart, LineStyle, type IChartApi, type ISeriesApi, type UTCTimestamp } from 'lightweight-charts'
 import type { WindowConfig } from '../../types'
 import { emaSeries, smaSeries } from '../../lib/engine'
-import { loadRow } from '../../lib/data'
+import { intraday, loadRow, tfSpan, TF_LIST, type IBar, type Tf } from '../../lib/data'
+import { useLayout } from '../../stores/layoutStore'
 import { money, viewRow, type ViewRow } from '../../lib/view'
 import { THEME_EVENT } from '../../lib/theme'
 import { useTop12 } from '../../stores/top12Store'
@@ -79,10 +80,30 @@ export function ChartWindow({ win }: { win: WindowConfig }) {
   const [row, setRow] = useState<ViewRow | null>(null)
   const on = usePrefs(s => s.on), toggle = usePrefs(s => s.toggle)
   const [range, setRange] = useState<number>(252)
+  // v1.3.0 timeframe per chart window (saved in the layout); intraday bars come from Yahoo every minute
+  const tf: Tf = win.tf ?? 'D1'
+  const setTf = (t: Tf) => useLayout.getState().updateWindow(win.id, { tf: t === 'D1' ? undefined : t })
+  const [ibars, setIbars] = useState<{ key: string; bars: IBar[] } | null>(null)
+  const [ierr, setIerr] = useState<string | null>(null)
+  useEffect(() => {
+    if (tf === 'D1') return
+    let stop = false
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const key = `${sym}|${tf}`
+    const run = async () => {
+      try { const b = await intraday(sym, tf); if (!stop) { setIbars({ key, bars: b }); setIerr(null) } }
+      catch (e) { if (!stop) setIerr(e instanceof Error ? e.message : String(e)) }
+      if (!stop) timer = setTimeout(run, 60_000)
+    }
+    void run()
+    return () => { stop = true; if (timer) clearTimeout(timer) }
+  }, [sym, tf])
+  const ib = tf !== 'D1' && ibars?.key === `${sym}|${tf}` ? ibars.bars : null
   const [txt, setTxt] = useState(sym)
   const [theme, setTheme] = useState(0)
   const box = useRef<HTMLDivElement>(null)
   const chart = useRef<IChartApi | null>(null)
+  const [maVals, setMaVals] = useState<Record<string, number | null> | null>(null)
 
   useEffect(() => { setTxt(sym) }, [sym])   // eslint-disable-line react-hooks/set-state-in-effect -- the box follows the tile's Chart button
   useEffect(() => { const f = () => setTheme(t => t + 1); window.addEventListener(THEME_EVENT, f); return () => window.removeEventListener(THEME_EVENT, f) }, [])
@@ -109,18 +130,21 @@ export function ChartWindow({ win }: { win: WindowConfig }) {
   // draw: rebuilt when the data, toggles, range or theme change (a few hundred bars: cheap)
   useEffect(() => {
     const el = box.current
-    if (!el || !ok) return
+    if (!el || !ok || (tf !== 'D1' && !ib)) return
     const text = css('--text') || '#e8edf5'
     const c = createChart(el, {
       autoSize: true,
       layout: { background: { color: css('--panel') || '#1b2433' }, textColor: text, fontSize: 12, fontFamily: 'Roboto, Segoe UI, sans-serif' },
       grid: { vertLines: { color: css('--border-soft') || '#243043' }, horzLines: { color: css('--border-soft') || '#243043' } },
       rightPriceScale: { borderColor: css('--border') || '#2c3a4f' },
-      timeScale: { borderColor: css('--border') || '#2c3a4f', rightOffset: 14 },   // empty room on the right: plan labels never sit on candles
+      timeScale: { borderColor: css('--border') || '#2c3a4f', rightOffset: 14, timeVisible: tf !== 'D1', secondsVisible: false },   // empty room on the right: plan labels never sit on candles
       crosshair: { mode: 0 },
     })
     chart.current = c
-    const bars = ok.bars.filter(b => b.d <= ok.date)                                  // Friday mode: stop at the week's close like the tile
+    // D1: daily bars (Friday mode stops at the week's close like the tile); H1 / M15 / M5: the intraday bars, times in ET
+    const bars: (IBar & { time: UTCTimestamp })[] = tf === 'D1'
+      ? ok.bars.filter(b => b.d <= ok.date).map(b => ({ ...b, t: 0, time: ts(b.d) }))
+      : ib!.map(b => ({ ...b, time: b.t as UTCTimestamp }))
     const closes = bars.map(b => b.c)
     // Fit plan lines in view: the switched-on plan prices join the scale's range (the chart is rebuilt on every switch)
     const fit = on.plan && on.planFit
@@ -132,18 +156,20 @@ export function ChartWindow({ win }: { win: WindowConfig }) {
         return { ...res, priceRange: { minValue: Math.min(res.priceRange.minValue, ...fit), maxValue: Math.max(res.priceRange.maxValue, ...fit) } }
       }, upColor: '#22c55e', downColor: '#f43f5e', borderUpColor: '#22c55e', borderDownColor: '#f43f5e',
       wickUpColor: '#22c55e', wickDownColor: '#f43f5e', priceFormat: { type: 'price', precision: 2, minMove: 0.01 } })
-    candles.setData(bars.map(b => ({ time: ts(b.d), open: b.o, high: b.h, low: b.l, close: b.c })))
+    candles.setData(bars.map(b => ({ time: b.time, open: b.o, high: b.h, low: b.l, close: b.c })))
     if (on.volume) {
       const v = c.addHistogramSeries({ priceScaleId: 'vol', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false })
       c.priceScale('vol').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } })
-      v.setData(bars.map(b => ({ time: ts(b.d), value: b.v, color: b.c >= b.o ? 'rgba(34,197,94,0.45)' : 'rgba(244,63,94,0.45)' })))
+      v.setData(bars.map(b => ({ time: b.time, value: b.v, color: b.c >= b.o ? 'rgba(34,197,94,0.45)' : 'rgba(244,63,94,0.45)' })))
     }
     const lines: ISeriesApi<'Line'>[] = []
+    const lastVals: Record<string, number | null> = {}
     for (const L of LINES) {
       if (!on[L.key]) continue
       const s = c.addLineSeries({ color: L.color, lineWidth: 2, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false })
       const vals = L.calc(closes)
-      s.setData(bars.flatMap((b, i) => (vals[i] == null ? [] : [{ time: ts(b.d), value: vals[i]! }])))
+      s.setData(bars.flatMap((b, i) => (vals[i] == null ? [] : [{ time: b.time, value: vals[i]! }])))
+      lastVals[L.key] = vals[vals.length - 1] ?? null
       lines.push(s)
     }
     if (on.plan) {
@@ -156,9 +182,11 @@ export function ChartWindow({ win }: { win: WindowConfig }) {
         if (lv) candles.createPriceLine({ price: lv.v, color, lineWidth: 2, lineStyle: style, axisLabelVisible: true, title })
     }
     const n = bars.length
-    if (n) c.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - Math.min(range, n)), to: n + 14 })
+    const show = tf === 'D1' ? range : 150                                          // intraday opens on the last 150 bars
+    if (n) c.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - Math.min(show, n)), to: n + 14 })
+    setMaVals(tf === 'D1' ? null : lastVals)
     return () => { c.remove(); chart.current = null }
-  }, [ok, on, range, theme])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ok, on, range, theme, tf, ib])   // eslint-disable-line react-hooks/exhaustive-deps
 
   const commit = () => { const v = txt.trim().toUpperCase(); if (/^[A-Z0-9.\-^=]{1,12}$/.test(v)) setChartSym(win, v); else setTxt(sym) }
   return (
@@ -168,22 +196,28 @@ export function ChartWindow({ win }: { win: WindowConfig }) {
           title="Type any ticker and press Enter" onChange={e => setTxt(e.target.value.toUpperCase())} onBlur={commit}
           onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
         <b style={{ fontSize: 13, color: 'var(--t12-head)', maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {ok ? `${ok.name} · ${money(ok.close)} · ${ok.date} · Daily` : row?.status === 'error' ? '' : 'Loading...'}</b>
+          {ok ? `${ok.name} · ${money(tf === 'D1' || !ib ? ok.close : ib[ib.length - 1].c)} · ${tf === 'D1' ? `${ok.date} · Daily` : `${tf} · ${tfSpan(tf)} · ET`}` : row?.status === 'error' ? '' : 'Loading...'}</b>
         <span className="flex-spacer" />
-        {RANGES.map(([l, n]) => <button key={l} className={`btn sm t12-btn${range === n ? ' t12-seg-on' : ''}`} onClick={() => setRange(n)}>{l}</button>)}
+        {TF_LIST.map(t => <button key={t} className={`btn sm t12-btn${tf === t ? ' t12-seg-on' : ''}`}
+          title={t === 'D1' ? 'Daily candles' : `${t} candles, regular hours, ${tfSpan(t)} (Yahoo, every minute). Plan lines stay the daily levels`} onClick={() => setTf(t)}>{t}</button>)}
+        <span style={{ width: 6 }} />
+        {tf === 'D1' && RANGES.map(([l, n]) => <button key={l} className={`btn sm t12-btn${range === n ? ' t12-seg-on' : ''}`} onClick={() => setRange(n)}>{l}</button>)}
         <span style={{ width: 6 }} />
         {LINES.map(L => <button key={L.key} className="btn sm t12-btn" style={{ borderColor: on[L.key] ? L.color : undefined, color: on[L.key] ? L.color : undefined }}
           title={`Show / hide the ${L.label}`} onClick={() => toggle(L.key)}>{L.label}</button>)}
         <button className={`btn sm t12-btn${on.plan ? ' t12-seg-on' : ''}`} title="BUY / SELL / BUY THE DIP lines from the tile: all on / off (the gear in the title bar switches each one and Fit plan lines in view)" onClick={() => toggle('plan')}>Plan lines</button>
         <button className={`btn sm t12-btn${on.volume ? ' t12-seg-on' : ''}`} onClick={() => toggle('volume')}>Volume</button>
       </div>
+      {tf !== 'D1' && ierr && <b style={{ color: 'var(--t12-red)', padding: '4px 10px', fontSize: 13 }}>{tf}: {ierr}</b>}
+      {tf !== 'D1' && !ib && !ierr && <b style={{ color: 'var(--t12-yel)', padding: '4px 10px', fontSize: 13 }}>Loading {tf} bars...</b>}
       {row?.status === 'error' && <b style={{ color: 'var(--t12-red)', padding: 10, fontSize: 13 }}>{row.error}</b>}
       {ok && (
         <div className="t12-legend wf-nodrag">
           <span style={{ color: 'var(--t12-green)' }} title={ok.math.resistance}>BUY close above {ok.resistance ? `${money(ok.resistance.v)} (${ok.resistance.label})` : '-'}</span>
           <span style={{ color: 'var(--t12-red)' }} title={ok.math.support}>SELL close below {ok.support ? `${money(ok.support.v)} (${ok.support.label})` : '-'}</span>
           <span style={{ color: 'var(--t12-yel)' }} title={ok.math.dip}>BUY THE DIP {ok.dip ? `${money(ok.dip.v)} (${ok.dip.label})` : '-'}</span>
-          {LINES.filter(L => on[L.key] && L.key.startsWith('sma')).map(L => <span key={L.key} style={{ color: L.color }}>{L.label} {money(ok[L.key as 'sma20'])}</span>)}
+          {LINES.filter(L => on[L.key] && L.key.startsWith('sma')).map(L => <span key={L.key} style={{ color: L.color }}
+            title={tf === 'D1' ? 'Daily average' : `Average of ${tf} bars (not days)`}>{L.label}{tf === 'D1' ? '' : ` (${tf})`} {money(tf === 'D1' ? ok[L.key as 'sma20'] : maVals?.[L.key] ?? null)}</span>)}
         </div>
       )}
       <div ref={box} className="wf-nodrag" style={{ flex: 1, minHeight: 0 }} />

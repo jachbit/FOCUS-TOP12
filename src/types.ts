@@ -19,6 +19,8 @@ export interface WindowConfig {
   popped?: boolean
   /** v1.2.0 chart windows: the link colour it follows (absent = none, the plain chart) */
   link?: import('./lib/links').LinkColor
+  /** v1.3.0 chart windows: the timeframe (absent = D1) */
+  tf?: import('./lib/data').Tf
 }
 
 export interface Layout {

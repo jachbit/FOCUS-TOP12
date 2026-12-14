@@ -64,6 +64,48 @@ async function stooq(sym: string): Promise<Daily> {
   return { bars, quote: null, quoteDay: null, name: sym, source: 'Stooq (fallback, no live price)' }
 }
 
+// ---------- v1.3.0 chart timeframes: intraday bars (regular hours) ----------
+export type Tf = 'D1' | 'H1' | 'M15' | 'M5'
+export const TF_LIST: Tf[] = ['D1', 'H1', 'M15', 'M5']
+const TF_REQ: Record<Exclude<Tf, 'D1'>, { interval: string; range: string; span: string }> = {
+  H1: { interval: '60m', range: '3mo', span: 'last 3 months' },
+  M15: { interval: '15m', range: '1mo', span: 'last month' },
+  M5: { interval: '5m', range: '5d', span: 'last 5 days' },
+}
+export const tfSpan = (tf: Tf) => (tf === 'D1' ? '' : TF_REQ[tf].span)
+/** t = bar start in seconds, shifted to New York time (the chart shows it as-is, so the axis reads in ET). */
+export interface IBar { t: number; o: number; h: number; l: number; c: number; v: number }
+const icache = new Map<string, { at: number; bars: IBar[] }>()
+const ETF = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
+/** A UTC epoch second as the New York wall time (in seconds), each bar with its own daylight-saving offset. */
+function etWall(t: number): number {
+  const p = Object.fromEntries(ETF.formatToParts(new Date(t * 1000)).map(x => [x.type, x.value]))
+  return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) / 1000
+}
+export async function intraday(sym: string, tf: Exclude<Tf, 'D1'>): Promise<IBar[]> {
+  const key = `${sym}|${tf}`
+  const hit = icache.get(key)
+  if (hit && Date.now() - hit.at < 50_000) return hit.bars
+  const q = TF_REQ[tf]
+  const res = await get(`/chart/${encodeURIComponent(sym)}?interval=${q.interval}&range=${q.range}`, 12000)
+  const j = (await res.json().catch(() => null)) as YahooChart | null
+  const r = j?.chart?.result?.[0]
+  if (!res.ok || !r) throw new Error(j?.chart?.error?.description || `Yahoo HTTP ${res.status}`)
+  const k = r.indicators.quote[0]
+  const bars: IBar[] = []
+  ;(r.timestamp ?? []).forEach((t, i) => {
+    const [o, h, l, c, v] = [k.open[i], k.high[i], k.low[i], k.close[i], k.volume[i]]
+    if (c == null || h == null || l == null) return
+    const et = etWall(t)
+    if (et % 86400 >= 57600) return          // Yahoo's extra 16:00 point (the close tick), not a bar
+    bars.push({ t: et, o: o ?? c, h, l, c, v: v ?? 0 })
+  })
+  if (!bars.length) throw new Error(`No ${tf} bars for ${sym}`)
+  icache.set(key, { at: Date.now(), bars })
+  return bars
+}
+
 /** v1.1.0 alarms: the live price and its trade time (epoch ms) of one ticker, a small 1-day Yahoo request. */
 export async function quoteNow(sym: string): Promise<{ p: number; t: number } | null> {
   const res = await get(`/chart/${encodeURIComponent(sym)}?interval=1d&range=1d`)
