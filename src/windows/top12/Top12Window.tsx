@@ -11,7 +11,7 @@ import { money, pct, vol, useRows, viewRow, type ViewRow } from '../../lib/view'
 import { DEFAULT_TICKERS, shareLink, useTop12, type Override } from '../../stores/top12Store'
 import { useLayout } from '../../stores/layoutStore'
 import { APP_VERSION } from '../../lib/version'
-import { askNotice, soundReady, unlockSound, useAlarmEngine, useAlarms } from '../../lib/alarms'
+import { askNotice, soundReady, testSound, unlockSound, useAlarmEngine, useAlarms } from '../../lib/alarms'
 import { ALARM_KINDS, etParts, type AlarmEvent, type AlarmKind, type Levels } from '../../lib/top12Alarms'
 
 const C = { green: 'var(--t12-green)', red: 'var(--t12-red)', yellow: 'var(--t12-yel)', cyan: 'var(--t12-cyan)', white: 'var(--t12-text)',
@@ -321,6 +321,13 @@ export function Top12Window(_: { win: WindowConfig }) {
         <button className={`btn sm t12-btn${al.sound ? ' t12-seg-on' : ''}`} style={{ borderColor: '#fbbf24' }}
           title={al.sound ? 'Alarm sound ON (chime + voice). Click for silent alarms: banner and log only' : 'Alarm sound OFF: banner and log only. Click to switch the chime + voice on'}
           onClick={() => { unlockSound(); al.patch({ sound: !al.sound }) }}>{al.sound ? '\u{1F50A} Alarm sound ON' : '\u{1F507} Alarm sound OFF'}</button>
+        <label style={flex(4, { fontSize: 12, fontWeight: 800, color: C.head })} title="Alarm volume: the chime + voice of the Top 12 alarms (saved in this browser)">
+          Alarm vol
+          <input className="wf-nodrag" type="range" min={0} max={100} step={5} value={Math.round(al.volume * 100)} style={{ width: 80 }}
+            onChange={e => al.patch({ volume: Number(e.target.value) / 100 })} />
+          <span style={{ minWidth: 34 }}>{Math.round(al.volume * 100)}%</span>
+        </label>
+        <button className="btn sm t12-btn" title="Hear an alarm at this volume (chime + voice)" onClick={testSound}>{'\u{1F509}'} Test</button>
         <button className={`btn sm t12-btn${al.notice ? ' t12-seg-on' : ''}`} style={{ borderColor: '#fbbf24' }}
           title="Desktop notice: a Windows pop-up for each alarm while this tab is hidden (the browser asks once)" onClick={() => void toggleNotice()}>Desktop notice {al.notice ? 'ON' : 'OFF'}</button>
         {armedCount > 0 && al.sound && !soundReady() && <b style={{ fontSize: 12, color: C.yellow, cursor: 'pointer' }} onClick={unlockSound}>click here to enable sound</b>}
