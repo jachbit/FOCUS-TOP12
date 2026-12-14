@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { Mode } from '../lib/engine'
 import { POPOUT } from '../lib/popout'
+import type { LinkGroup } from '../lib/links'
 
 // What the user picked, saved in this browser (ft12-state-v1); the Group board comes from ./board.json (in the repo).
 //   source 'group' = the week's board everyone shares (updated by the publisher each Saturday)
@@ -12,7 +13,9 @@ export interface Override { support?: number; resistance?: number; dip?: number;
 export interface Board { title?: string; week?: string; note?: string; tickers: string[]; levels?: Record<string, Override> }
 export type Source = 'group' | 'mine'
 
-export interface Saved { source: Source; mine: string[]; mode: Mode; overrides: Record<string, Override>; chartSym: string }
+/** cardLinks (v1.2.0) = a card's link colour per ticker; linkSyms = the ticker each colour's chart shows */
+export interface Saved { source: Source; mine: string[]; mode: Mode; overrides: Record<string, Override>; chartSym: string
+  cardLinks: Record<string, LinkGroup>; linkSyms: Partial<Record<LinkGroup, string>> }
 
 const clean = (t: unknown): string[] => {
   const a = (Array.isArray(t) ? t : []).map(x => String(x).trim().toUpperCase()).filter(x => /^[A-Z0-9.\-^=]{1,12}$/.test(x))
@@ -20,7 +23,7 @@ const clean = (t: unknown): string[] => {
 }
 
 function read(): Saved {
-  const d: Saved = { source: 'group', mine: DEFAULT_TICKERS, mode: 'friday', overrides: {}, chartSym: 'MU' }
+  const d: Saved = { source: 'group', mine: DEFAULT_TICKERS, mode: 'friday', overrides: {}, chartSym: 'MU', cardLinks: {}, linkSyms: {} }
   let s: Saved = d
   try {
     const j = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Saved> | null
@@ -64,7 +67,8 @@ interface Top12State extends Saved {
   setOverride(sym: string, o: Override | undefined): void
 }
 
-export const pickSaved = (s: Saved): Saved => ({ source: s.source, mine: s.mine, mode: s.mode, overrides: s.overrides, chartSym: s.chartSym })
+export const pickSaved = (s: Saved): Saved => ({ source: s.source, mine: s.mine, mode: s.mode, overrides: s.overrides, chartSym: s.chartSym,
+  cardLinks: s.cardLinks, linkSyms: s.linkSyms })
 
 export const useTop12 = create<Top12State>((set, get) => {
   const patch = (p: Partial<Saved>) => { set(p); save(pickSaved(get())) }

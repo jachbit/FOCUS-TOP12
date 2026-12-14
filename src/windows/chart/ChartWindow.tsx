@@ -12,6 +12,7 @@ import { loadRow } from '../../lib/data'
 import { money, viewRow, type ViewRow } from '../../lib/view'
 import { THEME_EVENT } from '../../lib/theme'
 import { useTop12 } from '../../stores/top12Store'
+import { setChartSym, useChartSym } from '../../lib/links'
 
 const RANGES = [['3M', 63], ['6M', 126], ['1Y', 252], ['2Y', 9999]] as const
 const LINES = [
@@ -69,8 +70,8 @@ export function ChartSettings() {
     </div>)
 }
 
-export function ChartWindow(_: { win: WindowConfig }) {
-  const sym = useTop12(s => s.chartSym)
+export function ChartWindow({ win }: { win: WindowConfig }) {
+  const sym = useChartSym(win)
   const mode = useTop12(s => s.mode)
   const overrides = useTop12(s => s.overrides)
   const source = useTop12(s => s.source)
@@ -159,7 +160,7 @@ export function ChartWindow(_: { win: WindowConfig }) {
     return () => { c.remove(); chart.current = null }
   }, [ok, on, range, theme])   // eslint-disable-line react-hooks/exhaustive-deps
 
-  const commit = () => { const v = txt.trim().toUpperCase(); if (/^[A-Z0-9.\-^=]{1,12}$/.test(v)) useTop12.getState().patch({ chartSym: v }); else setTxt(sym) }
+  const commit = () => { const v = txt.trim().toUpperCase(); if (/^[A-Z0-9.\-^=]{1,12}$/.test(v)) setChartSym(win, v); else setTxt(sym) }
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       <div className="t12-chart-bar wf-nodrag">

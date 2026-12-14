@@ -17,6 +17,8 @@ export interface WindowConfig {
   title?: string
   /** shown in its own browser window (lib/popout.ts); it leaves the main page meanwhile */
   popped?: boolean
+  /** v1.2.0 chart windows: the link colour it follows (absent = none, the plain chart) */
+  link?: import('./lib/links').LinkColor
 }
 
 export interface Layout {

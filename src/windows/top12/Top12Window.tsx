@@ -9,8 +9,9 @@ import type { Level } from '../../lib/engine'
 import { earnings, type Earnings } from '../../lib/data'
 import { money, pct, vol, useRows, viewRow, type ViewRow } from '../../lib/view'
 import { DEFAULT_TICKERS, shareLink, useTop12, type Override } from '../../stores/top12Store'
-import { useLayout } from '../../stores/layoutStore'
 import { APP_VERSION } from '../../lib/version'
+import { sendToChart, type LinkColor } from '../../lib/links'
+import { LinkPicker } from '../../components/LinkPicker'
 import { askNotice, soundReady, testSound, unlockSound, useAlarmEngine, useAlarms } from '../../lib/alarms'
 import { ALARM_KINDS, etParts, type AlarmEvent, type AlarmKind, type Levels } from '../../lib/top12Alarms'
 
@@ -19,12 +20,9 @@ const C = { green: 'var(--t12-green)', red: 'var(--t12-red)', yellow: 'var(--t12
 const upDown = (v?: number | null) => (v == null ? C.white : v >= 0 ? C.green : C.red)
 const flex = (gap = 6, extra: CSSProperties = {}): CSSProperties => ({ display: 'flex', alignItems: 'center', gap, ...extra })
 
-/** Show a ticker on the chart window: reuse the open one, or add one the first time / after it was closed. */
+/** Show a ticker on a chart window: the card's link colour's chart (v1.2.0), else the plain chart; opens one when none is there. */
 export function showChart(sym: string) {
-  useTop12.getState().patch({ chartSym: sym })
-  const l = useLayout.getState()
-  const chart = Object.values(l.windows).find(w => w.type === 'chart')
-  if (chart) { if (!chart.popped) l.bringToFront(chart.id) } else l.addWindow('chart')
+  sendToChart(useTop12.getState().cardLinks[sym] ?? 'none', sym)
 }
 
 function TickerBox({ value, onCommit }: { value: string; onCommit(v: string): void }) {
@@ -67,8 +65,9 @@ function PlanLine({ label, v, src, color, dashed, bell }: { label: string; v?: L
 
 const dayName = (d: string) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'short' })
 
-function Tile({ rank, sym, row, onTicker, onDetails, onSwap, bells }: {
+function Tile({ rank, sym, row, onTicker, onDetails, onSwap, bells, link, onLink }: {
   rank: number; sym: string; row?: ViewRow; onTicker(v: string): void; onDetails(): void; onSwap(from: number): void; bells?: Record<AlarmKind, Bell>
+  link: LinkColor; onLink(c: LinkColor): void
 }) {
   const [over, setOver] = useState(false)
   const ok = row?.status === 'ok' ? row : null
@@ -81,7 +80,9 @@ function Tile({ rank, sym, row, onTicker, onDetails, onSwap, bells }: {
           style={{ cursor: 'grab', border: `2px solid ${C.yellow}`, color: C.head, borderRadius: 999, minWidth: 34, height: 26, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: 14 }}>#{rank}</span>
         <TickerBox key={sym} value={sym} onCommit={onTicker} />
         <span className="flex-spacer" />
-        <button className="btn sm t12-btn wf-nodrag" title="Show this ticker on the chart window (with the BUY / SELL / DIP lines)" onClick={() => showChart(sym)}>Chart</button>
+        <LinkPicker value={link} onChange={onLink} size={16}
+          title={link === 'none' ? 'Card link colour: pick one to send this ticker to that colour\'s chart (one opens if needed)' : `Card linked ${link}: Chart sends ${sym} to the ${link} chart`} />
+        <button className="btn sm t12-btn wf-nodrag" title={link === 'none' ? 'Show this ticker on the chart window (with the BUY / SELL / DIP lines)' : `Send ${sym} to the ${link} chart`} onClick={() => showChart(sym)}>Chart</button>
         <button className="btn sm t12-btn wf-nodrag" style={{ borderColor: 'var(--t12-cyan)' }} title="The 7 cards with the math, earnings and your own levels" onClick={onDetails}>Details</button>
       </div>
       {!row ? <b style={{ color: C.yellow, fontSize: 13 }}>Loading...</b> : !ok ? <b style={{ color: C.red, fontSize: 13 }}>{row.status === 'error' ? row.error : ''}</b> : <>
@@ -346,7 +347,13 @@ export function Top12Window(_: { win: WindowConfig }) {
       {st.source === 'group' && st.board?.note && <div style={{ padding: '3px 10px', fontSize: 13, fontWeight: 700, color: C.yellow }}>{st.board.note}</div>}
       <div style={{ flex: 1, overflow: 'auto', padding: 6, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(330px, 1fr))', gridAutoRows: 'max-content', gap: 6, alignContent: 'start' }}>
         {tickers.map((s, i) => (
-          <Tile key={i} rank={i + 1} sym={s} row={rows[i]} onTicker={v => st.setTicker(i, v)} onDetails={() => setDetail(i)} onSwap={from => st.swap(from, i)} bells={bellsFor(s)} />
+          <Tile key={i} rank={i + 1} sym={s} row={rows[i]} onTicker={v => st.setTicker(i, v)} onDetails={() => setDetail(i)} onSwap={from => st.swap(from, i)} bells={bellsFor(s)}
+            link={st.cardLinks[s] ?? 'none'} onLink={c => {
+              const all = { ...st.cardLinks }
+              if (c === 'none') delete all[s]; else all[s] = c
+              st.patch({ cardLinks: all })
+              if (c !== 'none') sendToChart(c, s)
+            }} />
         ))}
       </div>
       <div className="wf-nodrag" style={{ flex: 'none', padding: '2px 10px', fontSize: 12, fontWeight: 700, color: C.head, borderTop: '1px solid var(--border)' }}>

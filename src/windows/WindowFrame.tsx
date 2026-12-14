@@ -1,4 +1,5 @@
 import { Component, useState, type ReactNode } from 'react'
+import { LinkPicker } from '../components/LinkPicker'
 import type { WindowConfig } from '../types'
 import { useLayout } from '../stores/layoutStore'
 import { WINDOW_REGISTRY } from './registry'
@@ -61,6 +62,9 @@ export function WindowFrame({ win, locked, maximized = false, onToggleMaximize, 
   return (
     <div className="wf link-none">
       <div className="wf-head">
+        {win.type === 'chart' && <span style={{ marginLeft: 6, display: 'flex' }}>
+          <LinkPicker value={win.link ?? 'none'} title={win.link && win.link !== 'none' ? `Linked ${win.link}: cards with this colour send their ticker here` : 'Not linked: the plain chart. Pick a colour to follow the cards of that colour'}
+            onChange={c => updateWindow(win.id, { link: c === 'none' ? undefined : c })} /></span>}
         <div className={locked ? 'wf-drag locked' : 'wf-drag'} title={locked ? 'Layout locked' : 'Drag to move · double-click to maximize'}>
           <span style={{ fontSize: 12 }}>{def.icon}</span>
           {renaming != null ? (
