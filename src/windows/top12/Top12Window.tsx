@@ -11,6 +11,8 @@ import { money, pct, vol, useRows, viewRow, type ViewRow } from '../../lib/view'
 import { DEFAULT_TICKERS, shareLink, useTop12, type Override } from '../../stores/top12Store'
 import { useLayout } from '../../stores/layoutStore'
 import { APP_VERSION } from '../../lib/version'
+import { askNotice, soundReady, unlockSound, useAlarmEngine, useAlarms } from '../../lib/alarms'
+import { ALARM_KINDS, etParts, type AlarmEvent, type AlarmKind, type Levels } from '../../lib/top12Alarms'
 
 const C = { green: 'var(--t12-green)', red: 'var(--t12-red)', yellow: 'var(--t12-yel)', cyan: 'var(--t12-cyan)', white: 'var(--t12-text)',
   head: 'var(--t12-head)', orange: 'var(--t12-orange)' }
@@ -36,21 +38,37 @@ function TickerBox({ value, onCommit }: { value: string; onCommit(v: string): vo
   )
 }
 
-function PlanLine({ label, v, src, color, dashed }: { label: string; v?: Level | null; src?: string; color: string; dashed?: boolean }) {
+/** v1.1.0: a plan line's alarm: armed or not, and what fired today */
+interface Bell { armed: boolean; onToggle(): void; touch?: AlarmEvent; close?: AlarmEvent }
+const hm = (t: number) => etParts(t).hms.slice(0, 5)
+
+function PlanLine({ label, v, src, color, dashed, bell }: { label: string; v?: Level | null; src?: string; color: string; dashed?: boolean; bell?: Bell }) {
+  const hit = bell?.close ?? bell?.touch
   return (
-    <div title={src} style={{ borderBottom: `2px ${dashed ? 'dashed' : 'solid'} ${color}`, padding: '1px 0', display: 'flex', alignItems: 'baseline', gap: 6, minWidth: 0 }}>
+    <div title={src} style={{ borderBottom: `2px ${dashed ? 'dashed' : 'solid'} ${color}`, padding: '1px 0', display: 'flex', alignItems: 'baseline', gap: 6, minWidth: 0,
+      background: hit ? 'rgba(251,191,36,0.16)' : undefined }}>
+      {bell && (
+        <button className="wf-nodrag" onClick={bell.onToggle}
+          title={bell.armed ? `Alarm ON for ${label}: click to switch it off` : 'Alarm off: click for a sound + banner when the price crosses this level (and a close check after 4 pm ET)'}
+          style={{ alignSelf: 'center', flex: 'none', fontSize: 12, fontWeight: 900, lineHeight: 1, padding: '2px 4px', borderRadius: 4, cursor: 'pointer',
+            border: `1px solid ${bell.armed ? '#fbbf24' : 'var(--t12-head)'}`, background: bell.armed ? '#fbbf24' : 'transparent', color: bell.armed ? '#0b1220' : 'var(--t12-head)' }}>
+          {bell.armed ? '\u{1F514} ON' : '\u{1F514}'}
+        </button>
+      )}
       <b style={{ color, fontSize: 13, whiteSpace: 'nowrap' }}>{label} {v ? money(v.v) : '-'}</b>
       <span style={{ color: v && ['MANUAL', 'GROUP'].includes(v.label) ? C.orange : C.white, fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
         {v ? v.label : src}
       </span>
+      {hit && <b style={{ marginLeft: 'auto', flex: 'none', color: C.yellow, fontSize: 12, whiteSpace: 'nowrap' }}
+        title={hit.text}>{bell?.close ? `CLOSED \u2713 ${hm(bell.close.at)}` : `TOUCHED ${hm(hit.at)}`}</b>}
     </div>
   )
 }
 
 const dayName = (d: string) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'short' })
 
-function Tile({ rank, sym, row, onTicker, onDetails, onSwap }: {
-  rank: number; sym: string; row?: ViewRow; onTicker(v: string): void; onDetails(): void; onSwap(from: number): void
+function Tile({ rank, sym, row, onTicker, onDetails, onSwap, bells }: {
+  rank: number; sym: string; row?: ViewRow; onTicker(v: string): void; onDetails(): void; onSwap(from: number): void; bells?: Record<AlarmKind, Bell>
 }) {
   const [over, setOver] = useState(false)
   const ok = row?.status === 'ok' ? row : null
@@ -94,10 +112,10 @@ function Tile({ rank, sym, row, onTicker, onDetails, onSwap }: {
           })}
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 3, marginTop: 2 }}>
-          <PlanLine label="BUY: CLOSE ABOVE" v={ok.resistance} src={ok.math.resistance} color={C.green} />
+          <PlanLine label="BUY: CLOSE ABOVE" v={ok.resistance} src={ok.math.resistance} color={C.green} bell={bells?.buy} />
           <div style={{ textAlign: 'right', color: C.cyan, fontWeight: 800, fontSize: 13 }}>{dayName(ok.date)} {money(ok.close)} &#9673;</div>
-          <PlanLine label="SELL: CLOSE BELOW" v={ok.support} src={ok.math.support} color={C.red} />
-          <PlanLine label="BUY THE DIP" v={ok.dip} src={ok.math.dip} color={C.yellow} dashed />
+          <PlanLine label="SELL: CLOSE BELOW" v={ok.support} src={ok.math.support} color={C.red} bell={bells?.sell} />
+          <PlanLine label="BUY THE DIP" v={ok.dip} src={ok.math.dip} color={C.yellow} dashed bell={bells?.dip} />
         </div>
         <div style={{ color: C.orange, fontWeight: 800, fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={ok.overhead}>{ok.overhead}</div>
       </>}
@@ -244,6 +262,26 @@ export function Top12Window(_: { win: WindowConfig }) {
   const ready = rows.some(r => r?.status === 'ok')
   const flash = (m: string) => { setMsg(m); setTimeout(() => setMsg(null), 4000) }
 
+  // ── v1.1.0 alarms ──
+  const al = useAlarms()
+  const [showLog, setShowLog] = useState(false)
+  const levelsOf = (sym: string): Levels => {
+    const r = rows[tickers.indexOf(sym)]
+    return r?.status === 'ok' ? { buy: r.resistance?.v ?? null, sell: r.support?.v ?? null, dip: r.dip?.v ?? null } : {}
+  }
+  useAlarmEngine(tickers, levelsOf)
+  const bellsFor = (sym: string): Record<AlarmKind, Bell> => Object.fromEntries(ALARM_KINDS.map(k => [k, {
+    armed: !!al.armed[sym]?.includes(k), onToggle: () => al.toggle(sym, k),
+    touch: al.day.log.find(e => e.sym === sym && e.kind === k && e.phase === 'touch'),
+    close: al.day.log.find(e => e.sym === sym && e.kind === k && e.phase === 'close'),
+  }])) as Record<AlarmKind, Bell>
+  const armedCount = tickers.reduce((n, s) => n + (al.armed[s]?.length ?? 0), 0)
+  const toggleNotice = async () => {
+    if (al.notice) { al.patch({ notice: false }); return }
+    if (await askNotice()) { al.patch({ notice: true }); flash('Desktop notice ON: alarms pop up while this tab is hidden') }
+    else flash('The browser blocked notifications: allow them in the address bar (site settings) first')
+  }
+
   const copyLink = async () => {
     const link = shareLink(tickers, st.mode)
     try { await navigator.clipboard.writeText(link); flash('Link copied: it opens this 12 as My list') } catch { prompt('Copy this link:', link) }
@@ -277,18 +315,48 @@ export function Top12Window(_: { win: WindowConfig }) {
         <button className="btn sm t12-btn" title="Copy a link that opens this 12 (send it to the group)" onClick={() => void copyLink()}>Share link</button>
         {st.source === 'mine' && <button className="btn sm t12-btn" title="Copy the Group board into My list"
           onClick={() => { if (confirm('Replace My list with the Group board?')) st.patch({ mine: st.board?.tickers ?? DEFAULT_TICKERS }) }}>Copy group</button>}
+        <span style={{ width: 4 }} />
+        <button className="btn sm t12-btn" style={{ borderColor: '#fbbf24' }} title="Arm every BUY / SELL / BUY THE DIP alarm on these 12 tiles" onClick={() => al.setAll(tickers)}>{'\u{1F514}'} Arm all</button>
+        <button className="btn sm t12-btn" disabled={!armedCount} title="Switch every alarm off" onClick={() => al.setAll(null)}>Disarm all</button>
+        <button className={`btn sm t12-btn${al.sound ? ' t12-seg-on' : ''}`} style={{ borderColor: '#fbbf24' }}
+          title={al.sound ? 'Alarm sound ON (chime + voice). Click for silent alarms: banner and log only' : 'Alarm sound OFF: banner and log only. Click to switch the chime + voice on'}
+          onClick={() => { unlockSound(); al.patch({ sound: !al.sound }) }}>{al.sound ? '\u{1F50A} Alarm sound ON' : '\u{1F507} Alarm sound OFF'}</button>
+        <button className={`btn sm t12-btn${al.notice ? ' t12-seg-on' : ''}`} style={{ borderColor: '#fbbf24' }}
+          title="Desktop notice: a Windows pop-up for each alarm while this tab is hidden (the browser asks once)" onClick={() => void toggleNotice()}>Desktop notice {al.notice ? 'ON' : 'OFF'}</button>
+        {armedCount > 0 && al.sound && !soundReady() && <b style={{ fontSize: 12, color: C.yellow, cursor: 'pointer' }} onClick={unlockSound}>click here to enable sound</b>}
         <span className="flex-spacer" />
         <b style={{ fontSize: 13, color: msg || st.boardError ? C.yellow : C.head }}>{status}</b>
       </div>
+      {al.banner && (
+        <div className="wf-nodrag" style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 8, padding: '4px 10px', fontSize: 14, fontWeight: 900,
+          background: '#3b2f05', color: '#fff', borderTop: '2px solid #fbbf24', borderBottom: '2px solid #fbbf24' }}>
+          <span style={{ color: al.banner.kind === 'buy' ? '#4ade80' : al.banner.kind === 'sell' ? '#f87171' : '#fbbf24' }}>{'\u{1F514}'} {hm(al.banner.at)} ET</span>
+          <span>{al.banner.text}</span>
+          <span className="flex-spacer" />
+          <button className="btn sm" style={{ color: '#fff', fontWeight: 800 }} title="Hide this banner (the alarm stays in the log)" onClick={al.hideBanner}>&#10005;</button>
+        </div>
+      )}
       {st.source === 'group' && st.board?.note && <div style={{ padding: '3px 10px', fontSize: 13, fontWeight: 700, color: C.yellow }}>{st.board.note}</div>}
       <div style={{ flex: 1, overflow: 'auto', padding: 6, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(330px, 1fr))', gridAutoRows: 'max-content', gap: 6, alignContent: 'start' }}>
         {tickers.map((s, i) => (
-          <Tile key={i} rank={i + 1} sym={s} row={rows[i]} onTicker={v => st.setTicker(i, v)} onDetails={() => setDetail(i)} onSwap={from => st.swap(from, i)} />
+          <Tile key={i} rank={i + 1} sym={s} row={rows[i]} onTicker={v => st.setTicker(i, v)} onDetails={() => setDetail(i)} onSwap={from => st.swap(from, i)} bells={bellsFor(s)} />
         ))}
       </div>
       <div className="wf-nodrag" style={{ flex: 'none', padding: '2px 10px', fontSize: 12, fontWeight: 700, color: C.head, borderTop: '1px solid var(--border)' }}>
         BUY = close above resistance · SELL = close below support · DIP = highest level 1%+ under support · hover any number for its math
         {manualCount ? ` · ${manualCount} with my levels` : ''} · trading levels, not investing advice · v{APP_VERSION}
+        {' · '}<button className="btn sm t12-btn" style={{ borderColor: al.day.log.length ? '#fbbf24' : undefined }}
+          title="Today's alarms: time, ticker, level, price" onClick={() => setShowLog(v => !v)}>{'\u{1F514}'} Alarms today: {al.day.log.length} · {armedCount} armed</button>
+        {showLog && (
+          <div style={{ marginTop: 4, maxHeight: 160, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 2 }}>
+            {!al.day.log.length && <span>No alarms today. Click a bell on a tile's BUY / SELL / BUY THE DIP line to arm it (prices every 30 s in market hours).</span>}
+            {[...al.day.log].reverse().map(e => (
+              <span key={e.key} style={{ color: e.kind === 'buy' ? C.green : e.kind === 'sell' ? C.red : C.yellow }}>
+                {hm(e.at)} ET · {e.phase === 'close' ? 'CLOSE' : 'TOUCH'} · {e.text}</span>))}
+            {al.day.log.length > 0 && <button className="btn sm t12-btn" style={{ alignSelf: 'flex-start' }}
+              title="Empty today's log (cleared alarms can fire again today)" onClick={al.clearLog}>Clear log</button>}
+          </div>
+        )}
       </div>
       {detail != null && rows[detail] && (
         <Details key={tickers[detail]} rank={detail + 1} row={rows[detail]!} own={st.overrides[tickers[detail]]}

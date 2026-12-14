@@ -64,6 +64,14 @@ async function stooq(sym: string): Promise<Daily> {
   return { bars, quote: null, quoteDay: null, name: sym, source: 'Stooq (fallback, no live price)' }
 }
 
+/** v1.1.0 alarms: the live price and its trade time (epoch ms) of one ticker, a small 1-day Yahoo request. */
+export async function quoteNow(sym: string): Promise<{ p: number; t: number } | null> {
+  const res = await get(`/chart/${encodeURIComponent(sym)}?interval=1d&range=1d`)
+  const j = (await res.json().catch(() => null)) as YahooChart | null
+  const m = j?.chart?.result?.[0]?.meta
+  return m?.regularMarketPrice && m.regularMarketTime ? { p: m.regularMarketPrice, t: m.regularMarketTime * 1000 } : null
+}
+
 const cache = new Map<string, { at: number; d: Daily }>()
 /** Daily bars for one ticker. Friday mode keeps them 10 minutes; Live always asks again (the worker caches 15 s). */
 export async function daily(sym: string, mode: Mode): Promise<Daily> {
